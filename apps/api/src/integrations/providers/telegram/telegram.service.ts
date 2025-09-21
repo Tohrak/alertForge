@@ -1,0 +1,8 @@
+import { Injectable } from "@nestjs/common";
+import { PrismaService } from "../../../../prisma/prisma.service";
+
+@Injectable()
+export class TelegramService {
+  constructor(private prisma: PrismaService) {}
+  // buildAuthUrl, exchangeCode, subscribeWebhook, upsertChannel, mapMessage...
+}

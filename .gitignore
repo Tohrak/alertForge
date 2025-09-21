@@ -1,0 +1,41 @@
+# Node
+node_modules
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build
+dist
+.next
+out
+build
+coverage
+
+# Env files
+.env
+.env.*.local
+apps/*/.env
+apps/*/.env.*
+
+# Logs
+*.log
+logs
+*.pid
+*.seed
+*.pid.lock
+
+# Editor / system files
+.DS_Store
+Thumbs.db
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+# Prisma
+*.db
+prisma/migrations/*/README.md
+
+# Docker
+dbdata/
+docker-data/

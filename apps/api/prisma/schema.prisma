@@ -1,0 +1,177 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum IntegrationProvider {
+  INSTAGRAM
+  MESSENGER
+  GMAIL
+  TELEGRAM
+  X
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspaces WorkspaceMember[]
+}
+
+model Workspace {
+  id        String             @id @default(cuid())
+  name      String
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  members   WorkspaceMember[]
+  channels  Channel[]
+  messages  Message[]
+  contacts  Contact[]
+  threads   Thread[]
+  integrations Integration[]
+}
+
+model WorkspaceMember {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        String    @default("owner")
+  createdAt   DateTime  @default(now())
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@unique([workspaceId, userId])
+}
+
+model Integration {
+  id            String              @id @default(cuid())
+  workspaceId   String
+  provider      IntegrationProvider
+  displayName   String?
+  status        String              @default("connected") // connected | revoked | error
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  // OAuth tokens (optionnels selon provider)
+  oauth         OAuthToken?
+  // Pour Telegram bots ou webhooks secrets
+  secret        String?
+
+  workspace     Workspace           @relation(fields: [workspaceId], references: [id])
+  channels      Channel[]
+  webhooks      WebhookEvent[]
+}
+
+model OAuthToken {
+  id             String      @id @default(cuid())
+  integrationId  String      @unique
+  accessToken    String
+  refreshToken   String?
+  tokenType      String?     // "Bearer"
+  expiresAt      DateTime?
+  scope          String?
+
+  integration    Integration @relation(fields: [integrationId], references: [id])
+}
+
+model Channel {
+  id             String              @id @default(cuid())
+  workspaceId    String
+  integrationId  String
+  externalId     String              // id de la page / compte / boîte
+  name           String?
+  type           IntegrationProvider
+
+  workspace      Workspace           @relation(fields: [workspaceId], references: [id])
+  integration    Integration         @relation(fields: [integrationId], references: [id])
+  messages       Message[]
+  threads        Thread[]
+
+  @@index([externalId])
+  @@index([workspaceId, integrationId])
+}
+
+model Contact {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  externalId   String?   // id unique côté provider
+  name         String?
+  handle       String?   // @username, email, phone
+  avatarUrl    String?
+
+  workspace    Workspace @relation(fields: [workspaceId], references: [id])
+  messages     Message[]
+  threads      Thread[]
+
+  @@index([workspaceId, externalId])
+  @@unique([workspaceId, externalId])
+}
+
+model Thread {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  channelId    String
+  externalId   String?   // thread/conversation id côté provider
+  contactId    String?
+  title        String?
+  lastMessageAt DateTime?
+
+  workspace    Workspace @relation(fields: [workspaceId], references: [id])
+  channel      Channel   @relation(fields: [channelId], references: [id])
+  contact      Contact?  @relation(fields: [contactId], references: [id])
+  messages     Message[]
+
+  @@index([workspaceId, channelId])
+  @@index([workspaceId, externalId])
+  @@unique([workspaceId, externalId])
+}
+
+model Message {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  channelId    String
+  threadId     String?
+  contactId    String?
+  externalId   String?   // message id côté provider
+  direction    String    // "in" | "out"
+  text         String?
+  payloadJson  Json?
+  createdAt    DateTime  @default(now())
+
+  workspace    Workspace @relation(fields: [workspaceId], references: [id])
+  channel      Channel   @relation(fields: [channelId], references: [id])
+  thread       Thread?   @relation(fields: [threadId], references: [id])
+  contact      Contact?  @relation(fields: [contactId], references: [id])
+
+  @@index([workspaceId, channelId])
+  @@index([externalId])
+}
+
+model WebhookEvent {
+  id             String       @id @default(cuid())
+  integrationId  String
+  provider       IntegrationProvider
+  receivedAt     DateTime     @default(now())
+  headers        Json?
+  body           Json?
+  processedAt    DateTime?
+  result         String?
+
+  integration    Integration  @relation(fields: [integrationId], references: [id])
+
+  @@index([integrationId, provider])
+}
